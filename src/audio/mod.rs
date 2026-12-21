@@ -1,3 +1,4 @@
+mod device;
 pub mod file_source;
 pub mod http;
 pub mod mic_source;

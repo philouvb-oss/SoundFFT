@@ -2,8 +2,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::Result;
+use cpal::traits::HostTrait;
 use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player};
 
+use super::device;
 use super::file_source::FileSource;
 use super::ring::SpscRing;
 
@@ -16,7 +18,18 @@ pub struct AudioPlayer {
 
 impl AudioPlayer {
     pub fn new() -> Result<Self> {
-        let sink = DeviceSinkBuilder::open_default_sink()?;
+        let server = cpal::default_host()
+            .output_devices()
+            .ok()
+            .and_then(device::sound_server)
+            .and_then(|device| DeviceSinkBuilder::from_device(device).ok())
+            .and_then(|builder| builder.open_stream().ok());
+        let mut sink = match server {
+            Some(sink) => sink,
+            None => DeviceSinkBuilder::open_default_sink()?,
+        };
+        // La fermeture du sink à la sortie de l'application est voulue.
+        sink.log_on_drop(false);
         let player = Player::connect_new(sink.mixer());
         Ok(Self {
             _sink: sink,

@@ -1,6 +1,6 @@
 [package]
 name = "soundfft"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 authors = ["philippe van borsel <philouvb@gmail.com>"]
 description = "Real-time FFT visualizer for audio files, microphone and HTTP audio streams, built with egui"

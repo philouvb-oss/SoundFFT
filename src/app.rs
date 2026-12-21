@@ -329,7 +329,7 @@ impl SoundFftApp {
             });
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label("SoundFFT 0.1.0-dev");
+                ui.label(concat!("SoundFFT ", env!("CARGO_PKG_VERSION")));
             });
         });
     }
@@ -399,7 +399,7 @@ impl SoundFftApp {
             .show(ctx, |ui| {
                 ui.heading("SoundFFT");
                 ui.label("Visualiseur FFT temps réel basé sur egui.");
-                ui.label("Version 0.1.0 — développement en cours.");
+                ui.label(concat!("Version ", env!("CARGO_PKG_VERSION")));
                 ui.hyperlink("https://github.com/philouvb-oss/SoundFFT");
             });
     }
@@ -414,6 +414,11 @@ impl eframe::App for SoundFftApp {
         self.handle_input(&ctx);
         self.handle_dropped_files(&ctx);
         self.pipeline.update(&self.analysis_ring, &self.settings);
+        // egui ne redessine que sur événement : pendant la lecture ou la
+        // capture, il faut le demander pour que l'affichage avance.
+        if self.playing {
+            ctx.request_repaint();
+        }
 
         egui::Panel::top("top_bar").show(ui, |ui| self.top_bar(ui));
         egui::Panel::left("settings_panel")

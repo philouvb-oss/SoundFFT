@@ -1,3 +1,6 @@
+// Pas de fenêtre console à côté de l'application sous Windows.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod app;
 mod audio;
 mod dsp;

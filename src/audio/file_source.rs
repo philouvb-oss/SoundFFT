@@ -98,20 +98,16 @@ impl FileSource {
         self.sample_rate.get()
     }
 
-    #[allow(dead_code)]
-    pub fn channels(&self) -> u16 {
-        self.channels.get()
-    }
-
     fn next_sample(&mut self) -> Option<f32> {
         loop {
             if self.cursor < self.samples.len() {
                 let sample = self.samples[self.cursor];
                 self.cursor += 1;
+                // Ne jamais bloquer le thread audio : si l'analyse prend du
+                // retard (fenêtre masquée, dialogue ouvert), on perd
+                // l'échantillon pour l'affichage, pas pour l'écoute.
                 if let Some(ring) = &self.analysis {
-                    while !ring.push(sample) {
-                        std::thread::yield_now();
-                    }
+                    let _ = ring.push(sample);
                 }
                 return Some(sample);
             }
@@ -177,8 +173,9 @@ impl Source for FileSource {
         None
     }
 
+    /// Toujours 1 : les échantillons produits sont déjà mixés en mono.
     fn channels(&self) -> NonZeroU16 {
-        self.channels
+        NonZeroU16::MIN
     }
 
     fn sample_rate(&self) -> SampleRate {
@@ -245,7 +242,7 @@ mod tests {
 
         let source = FileSource::open(&path, None).expect("ouverture du WAV");
         assert_eq!(source.sample_rate(), sample_rate);
-        assert_eq!(source.channels(), 1);
+        assert_eq!(source.channels().get(), 1);
 
         let samples: Vec<f32> = source.collect();
         assert_eq!(samples.len(), frames);
@@ -253,6 +250,35 @@ mod tests {
             power_at(&samples, 440.0, sample_rate)
                 > power_at(&samples, 1_000.0, sample_rate) * 10.0
         );
+    }
+
+    #[test]
+    fn stereo_file_is_played_as_mono() {
+        let dir = tempfile::tempdir().expect("répertoire temporaire");
+        let path = dir.path().join("stereo.wav");
+        let frames = write_sine_wav(&path, 8_000, 440.0, 0.1) / 2;
+        // Réinterprète le WAV mono comme un WAV stéréo (canaux, débit, bloc).
+        let mut bytes = std::fs::read(&path).expect("lecture du WAV de test");
+        bytes[22..24].copy_from_slice(&2_u16.to_le_bytes());
+        bytes[28..32].copy_from_slice(&32_000_u32.to_le_bytes());
+        bytes[32..34].copy_from_slice(&4_u16.to_le_bytes());
+        std::fs::write(&path, bytes).expect("écriture du WAV stéréo");
+
+        let source = FileSource::open(&path, None).expect("ouverture du WAV");
+        assert_eq!(source.channels().get(), 1);
+        assert_eq!(source.count(), frames);
+    }
+
+    #[test]
+    fn full_analysis_ring_does_not_block_playback() {
+        let dir = tempfile::tempdir().expect("répertoire temporaire");
+        let path = dir.path().join("sine.wav");
+        let frames = write_sine_wav(&path, 8_000, 440.0, 0.1);
+
+        let ring = Arc::new(SpscRing::new(16));
+        let source = FileSource::open(&path, Some(Arc::clone(&ring))).expect("ouverture du WAV");
+        assert_eq!(source.count(), frames);
+        assert_eq!(ring.len(), 16);
     }
 
     #[test]
