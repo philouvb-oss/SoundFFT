@@ -55,7 +55,7 @@ Le dépôt suit un **Git Flow** :
 - `feature/*` : une branche par lot de travail, intégrée via PR vers `develop` ;
 - `release/*` et `hotfix/*` : stabilisation et corrections urgentes.
 
-Dépôt : <https://github.com/philouvb-oss/SoundFFT> (privé).
+Dépôt : <https://github.com/philouvb-oss/SoundFFT>
 
 ## Licence
 
