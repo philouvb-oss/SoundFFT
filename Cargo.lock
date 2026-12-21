@@ -3651,6 +3651,7 @@ dependencies = [
  "anyhow",
  "cpal",
  "eframe",
+ "image",
  "reqwest",
  "rodio",
  "rustfft",
