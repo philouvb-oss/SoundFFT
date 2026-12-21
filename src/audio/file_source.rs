@@ -85,7 +85,6 @@ impl FileSource {
         })
     }
 
-    #[allow(dead_code)]
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate.get()
     }

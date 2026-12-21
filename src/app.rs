@@ -5,6 +5,7 @@ use std::time::Instant;
 use eframe::egui;
 
 use crate::audio::{AudioPlayer, SpscRing};
+use crate::dsp::SpectrumPipeline;
 use crate::settings::Settings;
 use crate::ui::{controls, theme};
 
@@ -33,6 +34,7 @@ pub struct SoundFftApp {
     loaded_file: Option<PathBuf>,
     audio: Option<AudioPlayer>,
     analysis_ring: Arc<SpscRing>,
+    pipeline: SpectrumPipeline,
     error_message: Option<String>,
     playing: bool,
     fullscreen: bool,
@@ -57,8 +59,10 @@ impl SoundFftApp {
             }
         };
 
+        let settings = Settings::default();
         Self {
-            settings: Settings::default(),
+            pipeline: SpectrumPipeline::new(&settings),
+            settings,
             view: ViewMode::default(),
             source_label: String::new(),
             loaded_file: None,
@@ -110,7 +114,7 @@ impl SoundFftApp {
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_else(|| path.display().to_string());
 
-            let result: Result<(), String> = match &self.audio {
+            let result: Result<u32, String> = match &self.audio {
                 Some(player) => player
                     .play_file(path, Some(Arc::clone(&self.analysis_ring)))
                     .map_err(|error| format!("{error:#}")),
@@ -118,7 +122,8 @@ impl SoundFftApp {
             };
 
             match result {
-                Ok(()) => {
+                Ok(sample_rate) => {
+                    self.pipeline.set_sample_rate(sample_rate);
                     self.loaded_file = Some(path.to_path_buf());
                     self.error_message = None;
                     self.playing = true;
@@ -237,6 +242,7 @@ impl SoundFftApp {
             ));
             ui.separator();
             ui.label(format!("FFT : {}", self.settings.fft_size));
+            ui.label(format!("{} Hz", self.pipeline.sample_rate()));
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(format!("{:.0} FPS", self.fps));
@@ -265,6 +271,7 @@ impl eframe::App for SoundFftApp {
         self.track_fps();
         self.handle_input(&ctx);
         self.handle_dropped_files(&ctx);
+        self.pipeline.update(&self.analysis_ring, &self.settings);
 
         egui::Panel::top("top_bar").show(ui, |ui| self.top_bar(ui));
         egui::Panel::left("settings_panel")
