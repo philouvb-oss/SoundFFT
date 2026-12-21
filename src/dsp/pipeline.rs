@@ -92,13 +92,27 @@ impl SpectrumPipeline {
         }
     }
 
+    /// Vide l'historique lors d'un changement de source.
+    pub fn reset(&mut self) {
+        self.pending.clear();
+        self.history.fill(DB_FLOOR);
+        self.raw_bands.fill(DB_FLOOR);
+        self.latest.fill(DB_FLOOR);
+        self.peaks.fill(DB_FLOOR);
+        self.head = 0;
+        self.filled = 0;
+    }
+
     pub fn sample_rate(&self) -> u32 {
         self.config.sample_rate
     }
 
-    #[allow(dead_code)]
     pub fn size(&self) -> usize {
         self.config.size
+    }
+
+    pub fn head(&self) -> usize {
+        self.head
     }
 
     pub fn update(&mut self, ring: &SpscRing, settings: &Settings) {
@@ -168,23 +182,19 @@ impl SpectrumPipeline {
         self.filled = self.filled.saturating_add(1).min(HISTORY);
     }
 
-    #[allow(dead_code)]
     pub fn latest(&self) -> &[f32] {
         &self.latest
     }
 
-    #[allow(dead_code)]
     pub fn peaks(&self) -> &[f32] {
         &self.peaks
     }
 
-    #[allow(dead_code)]
     pub fn filled(&self) -> usize {
         self.filled
     }
 
     /// Colonne d'historique, `age = 0` étant la plus récente.
-    #[allow(dead_code)]
     pub fn column(&self, age: usize) -> &[f32] {
         if age >= self.filled {
             return &self.zeros;
@@ -193,7 +203,6 @@ impl SpectrumPipeline {
         &self.history[index * BANDS..(index + 1) * BANDS]
     }
 
-    #[allow(dead_code)]
     pub fn center_frequency(&self, band: usize) -> f32 {
         self.mapper.center_frequency(band)
     }

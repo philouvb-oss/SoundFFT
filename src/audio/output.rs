@@ -28,6 +28,17 @@ impl AudioPlayer {
     /// Retourne la fréquence d'échantillonnage native de la source.
     pub fn play_file(&self, path: &Path, analysis: Option<Arc<SpscRing>>) -> Result<u32> {
         let source = FileSource::open(path, analysis)?;
+        self.play_source(source)
+    }
+
+    /// Décode un flux HTTP(S) et retourne sa fréquence d'échantillonnage native.
+    pub fn play_http(&self, url: &str, analysis: Option<Arc<SpscRing>>) -> Result<u32> {
+        let (media, hint) = super::http::open(url)?;
+        let source = FileSource::from_media(media, hint, analysis)?;
+        self.play_source(source)
+    }
+
+    fn play_source(&self, source: FileSource) -> Result<u32> {
         let sample_rate = source.sample_rate();
         self.player.stop();
         self.player.append(source);
@@ -47,7 +58,6 @@ impl AudioPlayer {
         self.player.set_volume(volume.clamp(0.0, 1.0));
     }
 
-    #[allow(dead_code)]
     pub fn stop(&self) {
         self.player.stop();
     }
