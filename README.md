@@ -2,33 +2,31 @@
 
 Visualiseur **FFT temps réel** écrit en Rust, avec une interface **egui**.
 
-> ⚠️ Projet en cours de développement. La version `0.1.0` est en préparation.
-
 ## Objectif
 
-Afficher, pendant la lecture, l'analyse spectrale d'un son :
+Afficher, pendant la lecture ou la capture, l'analyse spectrale d'un son :
 
 - **spectrogramme** défilant,
-- **spectre instantané** (courbe + pics maintenus),
-- **vue 3D** (surface temps / fréquence / amplitude).
+- **spectre instantané** (barres + pics maintenus),
+- **vue 3D** (surface temps / fréquence / amplitude, rotation et zoom à la souris).
 
-## Sources prévues
+## Sources
 
 | Source | Détail |
 | --- | --- |
 | Fichiers audio | Décodage en flux via Symphonia (WAV, FLAC, MP3, Ogg, AAC/M4A, ALAC selon features) |
-| Microphone | Capture en direct via `cpal` |
-| Flux HTTP(S) | Flux audio progressifs type Icecast, via `reqwest` + Symphonia |
+| Microphone | Capture en direct via `cpal` (périphérique par défaut) |
+| Flux HTTP(S) | Flux audio progressifs via `reqwest` + Symphonia |
 
-Les canaux sont mixés en mono et la fréquence d'échantillonnage native est conservée.
+Déposez un fichier dans la fenêtre, ou utilisez le panneau de gauche pour choisir le microphone ou saisir une URL audio. Les canaux sont mixés en mono et la fréquence d'échantillonnage native est conservée pour l'analyse ; rodio gère le rééchantillonnement de la sortie.
 
-## Fonctionnalités prévues
+## Fonctionnalités
 
 - Taille FFT configurable : 1024 → 16384 points, fenêtrage Hann / Blackman-Harris, recouvrement 50 / 75 %.
 - Échelle de fréquences linéaire ou logarithmique, plage ajustable.
 - Colormaps (viridis, inferno, turbo, magma, gris), thèmes clair / sombre.
-- Glisser-déposer de fichier, lecture / pause / seek / volume.
-- Zoom, déplacement, survol avec valeurs, plein écran, export PNG.
+- Lecture / pause / volume, plein écran (`F11`), raccourci lecture (`Espace`).
+- Export du spectrogramme en PNG (chemin configurable dans le panneau de gauche).
 - Interface redimensionnable sur Linux, Windows et macOS.
 
 ## Construction
@@ -45,6 +43,8 @@ cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
 cargo test --all-targets
 ```
+
+La CI exécute ces vérifications et un build release sur Linux, Windows et macOS.
 
 ## Organisation Git
 
