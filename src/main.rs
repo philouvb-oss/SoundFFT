@@ -1,6 +1,7 @@
 mod app;
 mod audio;
 mod dsp;
+mod render;
 mod settings;
 mod ui;
 

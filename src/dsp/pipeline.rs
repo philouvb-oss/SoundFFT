@@ -96,9 +96,12 @@ impl SpectrumPipeline {
         self.config.sample_rate
     }
 
-    #[allow(dead_code)]
     pub fn size(&self) -> usize {
         self.config.size
+    }
+
+    pub fn head(&self) -> usize {
+        self.head
     }
 
     pub fn update(&mut self, ring: &SpscRing, settings: &Settings) {
@@ -178,13 +181,11 @@ impl SpectrumPipeline {
         &self.peaks
     }
 
-    #[allow(dead_code)]
     pub fn filled(&self) -> usize {
         self.filled
     }
 
     /// Colonne d'historique, `age = 0` étant la plus récente.
-    #[allow(dead_code)]
     pub fn column(&self, age: usize) -> &[f32] {
         if age >= self.filled {
             return &self.zeros;
@@ -193,7 +194,6 @@ impl SpectrumPipeline {
         &self.history[index * BANDS..(index + 1) * BANDS]
     }
 
-    #[allow(dead_code)]
     pub fn center_frequency(&self, band: usize) -> f32 {
         self.mapper.center_frequency(band)
     }

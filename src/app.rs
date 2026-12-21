@@ -6,6 +6,7 @@ use eframe::egui;
 
 use crate::audio::{AudioPlayer, SpscRing};
 use crate::dsp::SpectrumPipeline;
+use crate::render::SpectrogramRenderer;
 use crate::settings::Settings;
 use crate::ui::{controls, theme};
 
@@ -35,6 +36,7 @@ pub struct SoundFftApp {
     audio: Option<AudioPlayer>,
     analysis_ring: Arc<SpscRing>,
     pipeline: SpectrumPipeline,
+    spectrogram: Option<SpectrogramRenderer>,
     error_message: Option<String>,
     playing: bool,
     fullscreen: bool,
@@ -62,6 +64,7 @@ impl SoundFftApp {
         let settings = Settings::default();
         Self {
             pipeline: SpectrumPipeline::new(&settings),
+            spectrogram: None,
             settings,
             view: ViewMode::default(),
             source_label: String::new(),
@@ -199,24 +202,34 @@ impl SoundFftApp {
         });
         ui.separator();
 
-        let message = match self.view {
-            ViewMode::Spectrogram => "Le spectrogramme sera affiché ici.",
-            ViewMode::Spectrum => "Le spectre instantané sera affiché ici.",
-            ViewMode::Surface3d => "La surface 3D sera affichée ici.",
-        };
+        if let Some(error) = &self.error_message {
+            ui.colored_label(ui.visuals().error_fg_color, error);
+        }
 
-        ui.vertical_centered(|ui| {
-            ui.add_space(ui.available_height() * 0.30);
-            ui.heading(self.view.label());
-            ui.label(message);
-            if let Some(error) = &self.error_message {
-                ui.add_space(12.0);
-                ui.colored_label(ui.visuals().error_fg_color, error);
-            } else if self.loaded_file.is_none() {
-                ui.add_space(12.0);
-                ui.label("Aucune source chargée — déposez un fichier audio.");
+        match self.view {
+            ViewMode::Spectrogram => {
+                let renderer = self.spectrogram.get_or_insert_with(|| {
+                    SpectrogramRenderer::new(ui.ctx(), self.settings.colormap)
+                });
+                renderer.show(ui, &self.pipeline, &self.settings);
             }
-        });
+            ViewMode::Spectrum | ViewMode::Surface3d => {
+                let message = match self.view {
+                    ViewMode::Spectrum => "Le spectre instantané sera affiché ici.",
+                    ViewMode::Surface3d => "La surface 3D sera affichée ici.",
+                    ViewMode::Spectrogram => unreachable!(),
+                };
+                ui.vertical_centered(|ui| {
+                    ui.add_space(ui.available_height() * 0.30);
+                    ui.heading(self.view.label());
+                    ui.label(message);
+                    if self.loaded_file.is_none() {
+                        ui.add_space(12.0);
+                        ui.label("Aucune source chargée — déposez un fichier audio.");
+                    }
+                });
+            }
+        }
     }
 
     fn bottom_bar(&mut self, ui: &mut egui::Ui) {
