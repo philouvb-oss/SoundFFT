@@ -10,4 +10,10 @@ keywords = ["audio", "fft", "spectrogram", "egui"]
 categories = ["multimedia::audio"]
 
 [dependencies]
+anyhow = "1.0.105"
 eframe = "0.38.1"
+rodio = "0.23.0"
+symphonia = { version = "=0.5.5", features = ["mp3", "aac", "isomp4", "alac", "aiff", "flac", "vorbis", "wav"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

@@ -1,0 +1,52 @@
+use std::path::Path;
+use std::sync::Arc;
+
+use anyhow::Result;
+use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player};
+
+use super::file_source::FileSource;
+use super::ring::SpscRing;
+
+/// Sortie audio et contrôle de lecture.
+pub struct AudioPlayer {
+    // Maintenir le sink en vie est nécessaire : sa destruction arrête la lecture.
+    _sink: MixerDeviceSink,
+    player: Player,
+}
+
+impl AudioPlayer {
+    pub fn new() -> Result<Self> {
+        let sink = DeviceSinkBuilder::open_default_sink()?;
+        let player = Player::connect_new(sink.mixer());
+        Ok(Self {
+            _sink: sink,
+            player,
+        })
+    }
+
+    /// Remplace la source courante et démarre la lecture d'un fichier.
+    pub fn play_file(&self, path: &Path, analysis: Option<Arc<SpscRing>>) -> Result<()> {
+        let source = FileSource::open(path, analysis)?;
+        self.player.stop();
+        self.player.append(source);
+        self.player.play();
+        Ok(())
+    }
+
+    pub fn toggle(&self) {
+        if self.player.is_paused() {
+            self.player.play();
+        } else {
+            self.player.pause();
+        }
+    }
+
+    pub fn set_volume(&self, volume: f32) {
+        self.player.set_volume(volume.clamp(0.0, 1.0));
+    }
+
+    #[allow(dead_code)]
+    pub fn stop(&self) {
+        self.player.stop();
+    }
+}
