@@ -11,7 +11,7 @@ use symphonia::core::audio::{AudioBufferRef, Signal};
 use symphonia::core::codecs::{Decoder, DecoderOptions};
 use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::{FormatOptions, FormatReader};
-use symphonia::core::io::MediaSourceStream;
+use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 
@@ -42,7 +42,16 @@ impl FileSource {
             hint.with_extension(extension);
         }
 
-        let stream = MediaSourceStream::new(Box::new(file), Default::default());
+        Self::from_media(Box::new(file), hint, analysis)
+    }
+
+    /// Construit une source depuis n'importe quel `MediaSource` Symphonia.
+    pub fn from_media(
+        media: Box<dyn MediaSource>,
+        hint: Hint,
+        analysis: Option<Arc<SpscRing>>,
+    ) -> Result<Self> {
+        let stream = MediaSourceStream::new(media, Default::default());
         let probed = symphonia::default::get_probe().format(
             &hint,
             stream,
