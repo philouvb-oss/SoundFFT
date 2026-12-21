@@ -92,6 +92,17 @@ impl SpectrumPipeline {
         }
     }
 
+    /// Vide l'historique lors d'un changement de source.
+    pub fn reset(&mut self) {
+        self.pending.clear();
+        self.history.fill(DB_FLOOR);
+        self.raw_bands.fill(DB_FLOOR);
+        self.latest.fill(DB_FLOOR);
+        self.peaks.fill(DB_FLOOR);
+        self.head = 0;
+        self.filled = 0;
+    }
+
     pub fn sample_rate(&self) -> u32 {
         self.config.sample_rate
     }

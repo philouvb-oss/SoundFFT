@@ -1,10 +1,10 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
 use eframe::egui;
 
-use crate::audio::{AudioPlayer, SpscRing};
+use crate::audio::{AudioPlayer, MicrophoneCapture, SpscRing};
 use crate::dsp::SpectrumPipeline;
 use crate::render::{SpectrogramRenderer, Surface3dRenderer, spectrum};
 use crate::settings::Settings;
@@ -33,7 +33,9 @@ pub struct SoundFftApp {
     view: ViewMode,
     source_label: String,
     loaded_file: Option<PathBuf>,
+    http_url: String,
     audio: Option<AudioPlayer>,
+    microphone: Option<MicrophoneCapture>,
     analysis_ring: Arc<SpscRing>,
     pipeline: SpectrumPipeline,
     spectrogram: Option<SpectrogramRenderer>,
@@ -71,7 +73,9 @@ impl SoundFftApp {
             view: ViewMode::default(),
             source_label: String::new(),
             loaded_file: None,
+            http_url: String::new(),
             audio,
+            microphone: None,
             analysis_ring: Arc::new(SpscRing::new(1 << 16)),
             error_message: None,
             playing: false,
@@ -106,7 +110,7 @@ impl SoundFftApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.fullscreen));
         }
         if space {
-            self.playing = !self.playing;
+            self.toggle_playback();
         }
     }
 
@@ -114,31 +118,118 @@ impl SoundFftApp {
         let dropped = ctx.input(|input| input.raw.dropped_files.clone());
         if let Some(file) = dropped.first() {
             let path = file.path();
-            self.source_label = path
+            let label = path
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_else(|| path.display().to_string());
+            self.start_file(path, label);
+        }
+    }
 
-            let result: Result<u32, String> = match &self.audio {
-                Some(player) => player
-                    .play_file(path, Some(Arc::clone(&self.analysis_ring)))
-                    .map_err(|error| format!("{error:#}")),
-                None => Err("Aucun périphérique de sortie audio disponible".to_owned()),
-            };
+    fn prepare_new_source(&mut self) -> Arc<SpscRing> {
+        if let Some(player) = &self.audio {
+            player.stop();
+        }
+        self.microphone = None;
+        self.analysis_ring = Arc::new(SpscRing::new(1 << 16));
+        self.pipeline.reset();
+        self.playing = false;
+        Arc::clone(&self.analysis_ring)
+    }
 
-            match result {
-                Ok(sample_rate) => {
-                    self.pipeline.set_sample_rate(sample_rate);
-                    self.loaded_file = Some(path.to_path_buf());
-                    self.error_message = None;
-                    self.playing = true;
-                }
-                Err(error) => {
-                    self.error_message = Some(error);
-                    self.playing = false;
-                }
+    fn start_file(&mut self, path: &Path, label: String) {
+        let ring = self.prepare_new_source();
+        self.source_label = label;
+        self.loaded_file = Some(path.to_path_buf());
+
+        let result: Result<u32, String> = match &self.audio {
+            Some(player) => player
+                .play_file(path, Some(ring))
+                .map_err(|error| format!("{error:#}")),
+            None => Err("Aucun périphérique de sortie audio disponible".to_owned()),
+        };
+        self.finish_source(result);
+    }
+
+    fn start_http(&mut self) {
+        let url = self.http_url.trim().to_owned();
+        if url.is_empty() {
+            self.error_message = Some("Saisissez une URL audio".to_owned());
+            self.playing = false;
+            return;
+        }
+
+        let ring = self.prepare_new_source();
+        self.source_label = url.clone();
+        self.loaded_file = None;
+
+        let result: Result<u32, String> = match &self.audio {
+            Some(player) => player
+                .play_http(&url, Some(ring))
+                .map_err(|error| format!("{error:#}")),
+            None => Err("Aucun périphérique de sortie audio disponible".to_owned()),
+        };
+        self.finish_source(result);
+    }
+
+    fn start_microphone(&mut self) {
+        let ring = self.prepare_new_source();
+        match MicrophoneCapture::start(ring) {
+            Ok(capture) => {
+                self.pipeline.set_sample_rate(capture.sample_rate());
+                self.source_label = format!("Microphone : {}", capture.name());
+                self.loaded_file = None;
+                self.error_message = None;
+                self.microphone = Some(capture);
+                self.playing = true;
+            }
+            Err(error) => {
+                self.error_message = Some(format!("{error:#}"));
+                self.source_label.clear();
+                self.playing = false;
             }
         }
+    }
+
+    fn finish_source(&mut self, result: Result<u32, String>) {
+        match result {
+            Ok(sample_rate) => {
+                self.pipeline.set_sample_rate(sample_rate);
+                self.error_message = None;
+                self.playing = true;
+            }
+            Err(error) => {
+                self.error_message = Some(error);
+                self.playing = false;
+            }
+        }
+    }
+
+    fn toggle_playback(&mut self) {
+        if self.microphone.is_some() {
+            self.microphone = None;
+            self.playing = false;
+            return;
+        }
+        if let Some(player) = &self.audio {
+            player.toggle();
+            self.playing = !self.playing;
+        }
+    }
+
+    fn sources_panel(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Sources");
+        if ui.button("🎤 Microphone").clicked() {
+            self.start_microphone();
+        }
+        ui.add_space(6.0);
+        ui.label("Flux HTTP(S) audio");
+        ui.text_edit_singleline(&mut self.http_url);
+        if ui.button("Charger le flux").clicked() {
+            self.start_http();
+        }
+        ui.separator();
+        controls::show(ui, &mut self.settings);
     }
 
     fn top_bar(&mut self, ui: &mut egui::Ui) {
@@ -222,16 +313,15 @@ impl SoundFftApp {
 
     fn bottom_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            let play_text = if self.playing {
+            let play_text = if self.microphone.is_some() {
+                "⏹ Arrêter"
+            } else if self.playing {
                 "⏸ Pause"
             } else {
                 "▶ Lecture"
             };
-            if ui.button(play_text).clicked()
-                && let Some(player) = &self.audio
-            {
-                player.toggle();
-                self.playing = !self.playing;
+            if ui.button(play_text).clicked() {
+                self.toggle_playback();
             }
             ui.label(format!(
                 "Source : {}",
@@ -280,7 +370,7 @@ impl eframe::App for SoundFftApp {
             .default_size(280.0)
             .min_size(220.0)
             .show(ui, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| controls::show(ui, &mut self.settings));
+                egui::ScrollArea::vertical().show(ui, |ui| self.sources_panel(ui));
             });
         egui::Panel::bottom("transport").show(ui, |ui| self.bottom_bar(ui));
         egui::CentralPanel::default().show(ui, |ui| self.center_view(ui));
