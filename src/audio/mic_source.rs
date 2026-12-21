@@ -5,6 +5,7 @@ use anyhow::{Result, anyhow};
 use cpal::SampleFormat;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
+use super::device;
 use super::ring::SpscRing;
 
 /// Capture microphone alimentant directement le ring d'analyse.
@@ -18,8 +19,12 @@ pub struct MicrophoneCapture {
 
 impl MicrophoneCapture {
     pub fn start(ring: Arc<SpscRing>) -> Result<Self> {
-        let device = cpal::default_host()
-            .default_input_device()
+        let host = cpal::default_host();
+        let device = host
+            .input_devices()
+            .ok()
+            .and_then(device::sound_server)
+            .or_else(|| host.default_input_device())
             .ok_or_else(|| anyhow!("aucun microphone par défaut"))?;
         let supported = device.default_input_config()?;
         let config = supported.config();
