@@ -10,3 +10,4 @@ keywords = ["audio", "fft", "spectrogram", "egui"]
 categories = ["multimedia::audio"]
 
 [dependencies]
+eframe = "0.38.1"
