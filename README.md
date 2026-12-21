@@ -18,7 +18,9 @@ Afficher, pendant la lecture ou la capture, l'analyse spectrale d'un son :
 | Microphone | Capture en direct via `cpal` (périphérique par défaut) |
 | Flux HTTP(S) | Flux audio progressifs via `reqwest` + Symphonia |
 
-Déposez un fichier dans la fenêtre, ou utilisez le panneau de gauche pour choisir le microphone ou saisir une URL audio. Les canaux sont mixés en mono et la fréquence d'échantillonnage native est conservée pour l'analyse ; rodio gère le rééchantillonnement de la sortie.
+Déposez un fichier dans la fenêtre ou utilisez le bouton « Ouvrir un fichier… » (aussi dans le menu Fichier). Le panneau de gauche permet également de choisir le microphone ou saisir une URL audio. Les canaux sont mixés en mono et la fréquence d'échantillonnage native est conservée pour l'analyse ; rodio gère le rééchantillonnement de la sortie.
+
+Sous Linux, l'application s'exécute via X11 (XWayland sur une session Wayland) lorsque `DISPLAY` est défini, car winit 0.30 ne gère pas le glisser-déposer sous Wayland. Le rendu peut alors être légèrement flou avec une mise à l'échelle fractionnaire.
 
 ## Fonctionnalités
 

@@ -10,6 +10,10 @@ use crate::render::{SpectrogramRenderer, Surface3dRenderer, spectrum};
 use crate::settings::Settings;
 use crate::ui::{controls, theme};
 
+const AUDIO_EXTENSIONS: [&str; 9] = [
+    "wav", "flac", "mp3", "ogg", "aac", "m4a", "mp4", "aif", "aiff",
+];
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ViewMode {
     #[default]
@@ -119,13 +123,28 @@ impl SoundFftApp {
     fn handle_dropped_files(&mut self, ctx: &egui::Context) {
         let dropped = ctx.input(|input| input.raw.dropped_files.clone());
         if let Some(file) = dropped.first() {
-            let path = file.path();
-            let label = path
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_else(|| path.display().to_string());
-            self.start_file(path, label);
+            self.open_path(file.path());
         }
+    }
+
+    fn open_file_dialog(&mut self) {
+        let file = rfd::FileDialog::new()
+            .set_title("Ouvrir un fichier audio")
+            .add_filter("Fichiers audio", &AUDIO_EXTENSIONS)
+            .add_filter("Tous les fichiers", &["*"])
+            .pick_file();
+        // Annulation : la source en cours reste inchangée.
+        if let Some(path) = file {
+            self.open_path(&path);
+        }
+    }
+
+    fn open_path(&mut self, path: &Path) {
+        let label = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| path.display().to_string());
+        self.start_file(path, label);
     }
 
     fn prepare_new_source(&mut self) -> Arc<SpscRing> {
@@ -221,6 +240,11 @@ impl SoundFftApp {
 
     fn sources_panel(&mut self, ui: &mut egui::Ui) {
         ui.heading("Sources");
+        if ui.button("📂 Ouvrir un fichier…").clicked() {
+            self.open_file_dialog();
+        }
+        ui.label("ou glissez un fichier audio dans la fenêtre.");
+        ui.add_space(6.0);
         if ui.button("🎤 Microphone").clicked() {
             self.start_microphone();
         }
@@ -258,6 +282,10 @@ impl SoundFftApp {
     fn top_bar(&mut self, ui: &mut egui::Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("Fichier", |ui| {
+                if ui.button("Ouvrir un fichier…").clicked() {
+                    ui.close();
+                    self.open_file_dialog();
+                }
                 ui.label("Glissez un fichier dans la fenêtre");
                 ui.separator();
                 if ui.button("Quitter").clicked() {

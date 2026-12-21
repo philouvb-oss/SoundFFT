@@ -15,9 +15,14 @@ cpal = "0.18"
 eframe = "0.38.1"
 image = { version = "0.25", default-features = false, features = ["png"] }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+rfd = "0.18"
 rodio = "0.23.0"
 rustfft = "6.4.1"
 symphonia = { version = "=0.5.5", features = ["mp3", "aac", "isomp4", "alac", "aiff", "flac", "vorbis", "wav"] }
+
+# Même version que celle d'eframe : sert uniquement à forcer X11 (voir src/main.rs).
+[target.'cfg(target_os = "linux")'.dependencies]
+winit = { version = "0.30", default-features = false, features = ["x11", "rwh_06"] }
 
 [dev-dependencies]
 tempfile = "3.27.0"
