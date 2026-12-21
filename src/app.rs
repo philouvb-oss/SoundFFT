@@ -34,6 +34,7 @@ pub struct SoundFftApp {
     source_label: String,
     loaded_file: Option<PathBuf>,
     http_url: String,
+    export_path: String,
     audio: Option<AudioPlayer>,
     microphone: Option<MicrophoneCapture>,
     analysis_ring: Arc<SpscRing>,
@@ -74,6 +75,7 @@ impl SoundFftApp {
             source_label: String::new(),
             loaded_file: None,
             http_url: String::new(),
+            export_path: "soundfft.png".to_owned(),
             audio,
             microphone: None,
             analysis_ring: Arc::new(SpscRing::new(1 << 16)),
@@ -228,8 +230,29 @@ impl SoundFftApp {
         if ui.button("Charger le flux").clicked() {
             self.start_http();
         }
+
+        ui.separator();
+        ui.heading("Export");
+        ui.text_edit_singleline(&mut self.export_path);
+        if ui.button("Exporter le spectrogramme (PNG)").clicked() {
+            self.export_png();
+        }
         ui.separator();
         controls::show(ui, &mut self.settings);
+    }
+
+    fn export_png(&mut self) {
+        let path = Path::new(&self.export_path);
+        let result: Result<(), String> = match &self.spectrogram {
+            Some(renderer) => renderer
+                .export_png(path)
+                .map_err(|error| format!("{error:#}")),
+            None => Err("Affichez le spectrogramme avant de l'exporter".to_owned()),
+        };
+        match result {
+            Ok(()) => self.error_message = None,
+            Err(error) => self.error_message = Some(error),
+        }
     }
 
     fn top_bar(&mut self, ui: &mut egui::Ui) {

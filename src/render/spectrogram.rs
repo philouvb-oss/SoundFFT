@@ -1,3 +1,6 @@
+use std::path::Path;
+
+use anyhow::{Context, Result};
 use eframe::egui;
 use eframe::egui::{
     Align2, Color32, ColorImage, FontId, Painter, Pos2, Rect, Sense, Stroke, StrokeKind,
@@ -35,6 +38,24 @@ impl SpectrogramRenderer {
             last_head: 0,
             last_filled: 0,
         }
+    }
+
+    /// Exporte le spectrogramme courant en PNG (largeur = historique, hauteur = bandes).
+    pub fn export_png(&self, path: &Path) -> Result<()> {
+        let rgba: Vec<u8> = self
+            .pixels
+            .iter()
+            .flat_map(|color| [color.r(), color.g(), color.b(), color.a()])
+            .collect();
+        let buffer = image::ImageBuffer::<image::Rgba<u8>, Vec<u8>>::from_raw(
+            HISTORY as u32,
+            BANDS as u32,
+            rgba,
+        )
+        .context("dimensions d'image invalides")?;
+        buffer
+            .save(path)
+            .with_context(|| format!("écriture de {}", path.display()))
     }
 
     fn reset(&mut self, pipeline: &SpectrumPipeline) {
