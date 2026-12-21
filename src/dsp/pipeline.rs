@@ -171,12 +171,10 @@ impl SpectrumPipeline {
         self.filled = self.filled.saturating_add(1).min(HISTORY);
     }
 
-    #[allow(dead_code)]
     pub fn latest(&self) -> &[f32] {
         &self.latest
     }
 
-    #[allow(dead_code)]
     pub fn peaks(&self) -> &[f32] {
         &self.peaks
     }
