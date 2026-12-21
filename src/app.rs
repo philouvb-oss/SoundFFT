@@ -1,8 +1,10 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Instant;
 
 use eframe::egui;
 
+use crate::audio::{AudioPlayer, SpscRing};
 use crate::settings::Settings;
 use crate::ui::{controls, theme};
 
@@ -24,12 +26,14 @@ impl ViewMode {
     }
 }
 
-#[derive(Default)]
 pub struct SoundFftApp {
     settings: Settings,
     view: ViewMode,
     source_label: String,
     loaded_file: Option<PathBuf>,
+    audio: Option<AudioPlayer>,
+    analysis_ring: Arc<SpscRing>,
+    error_message: Option<String>,
     playing: bool,
     fullscreen: bool,
     show_about: bool,
@@ -37,7 +41,38 @@ pub struct SoundFftApp {
     fps: f32,
 }
 
+impl Default for SoundFftApp {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl SoundFftApp {
+    pub fn new() -> Self {
+        let audio = match AudioPlayer::new() {
+            Ok(player) => Some(player),
+            Err(error) => {
+                eprintln!("Sortie audio indisponible : {error:#}");
+                None
+            }
+        };
+
+        Self {
+            settings: Settings::default(),
+            view: ViewMode::default(),
+            source_label: String::new(),
+            loaded_file: None,
+            audio,
+            analysis_ring: Arc::new(SpscRing::new(1 << 16)),
+            error_message: None,
+            playing: false,
+            fullscreen: false,
+            show_about: false,
+            last_frame: None,
+            fps: 0.0,
+        }
+    }
+
     fn track_fps(&mut self) {
         let now = Instant::now();
         if let Some(last) = self.last_frame {
@@ -70,12 +105,29 @@ impl SoundFftApp {
         let dropped = ctx.input(|input| input.raw.dropped_files.clone());
         if let Some(file) = dropped.first() {
             let path = file.path();
-            self.loaded_file = Some(path.to_path_buf());
             self.source_label = path
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_else(|| path.display().to_string());
-            self.playing = false;
+
+            let result: Result<(), String> = match &self.audio {
+                Some(player) => player
+                    .play_file(path, Some(Arc::clone(&self.analysis_ring)))
+                    .map_err(|error| format!("{error:#}")),
+                None => Err("Aucun périphérique de sortie audio disponible".to_owned()),
+            };
+
+            match result {
+                Ok(()) => {
+                    self.loaded_file = Some(path.to_path_buf());
+                    self.error_message = None;
+                    self.playing = true;
+                }
+                Err(error) => {
+                    self.error_message = Some(error);
+                    self.playing = false;
+                }
+            }
         }
     }
 
@@ -149,10 +201,13 @@ impl SoundFftApp {
         };
 
         ui.vertical_centered(|ui| {
-            ui.add_space(ui.available_height() * 0.35);
+            ui.add_space(ui.available_height() * 0.30);
             ui.heading(self.view.label());
             ui.label(message);
-            if self.loaded_file.is_none() {
+            if let Some(error) = &self.error_message {
+                ui.add_space(12.0);
+                ui.colored_label(ui.visuals().error_fg_color, error);
+            } else if self.loaded_file.is_none() {
                 ui.add_space(12.0);
                 ui.label("Aucune source chargée — déposez un fichier audio.");
             }
@@ -166,7 +221,10 @@ impl SoundFftApp {
             } else {
                 "▶ Lecture"
             };
-            if ui.button(play_text).clicked() {
+            if ui.button(play_text).clicked()
+                && let Some(player) = &self.audio
+            {
+                player.toggle();
                 self.playing = !self.playing;
             }
             ui.label(format!(
@@ -218,6 +276,10 @@ impl eframe::App for SoundFftApp {
             });
         egui::Panel::bottom("transport").show(ui, |ui| self.bottom_bar(ui));
         egui::CentralPanel::default().show(ui, |ui| self.center_view(ui));
+
+        if let Some(player) = &self.audio {
+            player.set_volume(self.settings.volume);
+        }
 
         self.about_window(&ctx);
     }
