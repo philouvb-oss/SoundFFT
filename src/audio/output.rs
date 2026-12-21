@@ -25,12 +25,14 @@ impl AudioPlayer {
     }
 
     /// Remplace la source courante et démarre la lecture d'un fichier.
-    pub fn play_file(&self, path: &Path, analysis: Option<Arc<SpscRing>>) -> Result<()> {
+    /// Retourne la fréquence d'échantillonnage native de la source.
+    pub fn play_file(&self, path: &Path, analysis: Option<Arc<SpscRing>>) -> Result<u32> {
         let source = FileSource::open(path, analysis)?;
+        let sample_rate = source.sample_rate();
         self.player.stop();
         self.player.append(source);
         self.player.play();
-        Ok(())
+        Ok(sample_rate)
     }
 
     pub fn toggle(&self) {

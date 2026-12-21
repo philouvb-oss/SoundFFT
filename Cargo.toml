@@ -13,6 +13,7 @@ categories = ["multimedia::audio"]
 anyhow = "1.0.105"
 eframe = "0.38.1"
 rodio = "0.23.0"
+rustfft = "6.4.1"
 symphonia = { version = "=0.5.5", features = ["mp3", "aac", "isomp4", "alac", "aiff", "flac", "vorbis", "wav"] }
 
 [dev-dependencies]
