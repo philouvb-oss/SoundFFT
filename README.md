@@ -31,6 +31,10 @@ Sous Linux, l'application s'exécute via X11 (XWayland sur une session Wayland) 
 - Export du spectrogramme en PNG (chemin configurable dans le panneau de gauche).
 - Interface redimensionnable sur Linux, Windows et macOS.
 
+## Téléchargement
+
+Les binaires Linux (x86_64), Windows (x86_64) et macOS (Intel et Apple Silicon) sont joints à chaque [release](https://github.com/philouvb-oss/SoundFFT/releases). Ils ne sont pas signés : Windows SmartScreen et macOS Gatekeeper affichent un avertissement au premier lancement.
+
 ## Construction
 
 ```bash
