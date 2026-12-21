@@ -414,6 +414,11 @@ impl eframe::App for SoundFftApp {
         self.handle_input(&ctx);
         self.handle_dropped_files(&ctx);
         self.pipeline.update(&self.analysis_ring, &self.settings);
+        // egui ne redessine que sur événement : pendant la lecture ou la
+        // capture, il faut le demander pour que l'affichage avance.
+        if self.playing {
+            ctx.request_repaint();
+        }
 
         egui::Panel::top("top_bar").show(ui, |ui| self.top_bar(ui));
         egui::Panel::left("settings_panel")
