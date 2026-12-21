@@ -4,11 +4,6 @@ use crate::settings::{Colormap, FftSize, FrequencyScale, Overlap, Settings, Wind
 
 /// Contenu du panneau latéral de configuration.
 pub fn show(ui: &mut egui::Ui, settings: &mut Settings) {
-    ui.heading("Source");
-    ui.label("Glissez un fichier audio dans la fenêtre.");
-    ui.add_space(4.0);
-
-    ui.separator();
     ui.heading("Analyse FFT");
 
     egui::ComboBox::from_label("Taille")
