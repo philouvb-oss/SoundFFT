@@ -1,0 +1,20 @@
+[package]
+name = "soundfft"
+version = "0.1.0"
+edition = "2024"
+authors = ["philippe van borsel <philouvb@gmail.com>"]
+description = "Real-time FFT visualizer for audio files, microphone and HTTP audio streams, built with egui"
+repository = "https://github.com/philouvb-oss/SoundFFT"
+readme = "README.md"
+keywords = ["audio", "fft", "spectrogram", "egui"]
+categories = ["multimedia::audio"]
+
+[dependencies]
+anyhow = "1.0.105"
+eframe = "0.38.1"
+rodio = "0.23.0"
+rustfft = "6.4.1"
+symphonia = { version = "=0.5.5", features = ["mp3", "aac", "isomp4", "alac", "aiff", "flac", "vorbis", "wav"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
